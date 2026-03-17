@@ -10,7 +10,9 @@ export interface CreateUserDTO {
 
 export interface UpdateUserDTO {
   name?: string;
+  email?: string;
   phone?: string;
+  passwordHash?: string;
   avatarUrl?: string;
   isActive?: boolean;
 }

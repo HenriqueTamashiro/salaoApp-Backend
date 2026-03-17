@@ -2,24 +2,37 @@ import { z } from 'zod';
 
 export const registerSchema = z.object({
   name: z.string().min(2, 'Nome deve ter ao menos 2 caracteres'),
-  email: z.string().email('E-mail inválido'),
+  email: z.string().email('E-mail invalido'),
   phone: z.string().optional(),
   password: z
     .string()
     .min(6, 'Senha deve ter ao menos 6 caracteres')
-    .regex(/[A-Z]/, 'Senha deve conter ao menos uma letra maiúscula')
-    .regex(/[0-9]/, 'Senha deve conter ao menos um número'),
+    .regex(/[A-Z]/, 'Senha deve conter ao menos uma letra maiuscula')
+    .regex(/[0-9]/, 'Senha deve conter ao menos um numero'),
 });
 
 export const loginSchema = z.object({
-  email: z.string().email('E-mail inválido'),
-  password: z.string().min(1, 'Senha obrigatória'),
+  email: z.string().email('E-mail invalido'),
+  password: z.string().min(1, 'Senha obrigatoria'),
+});
+
+export const updateProfileSchema = z.object({
+  name: z.string().min(2, 'Nome deve ter ao menos 2 caracteres').optional(),
+  email: z.string().email('E-mail invalido').optional(),
+  phone: z.string().optional(),
+  password: z
+    .string()
+    .min(6, 'Senha deve ter ao menos 6 caracteres')
+    .regex(/[A-Z]/, 'Senha deve conter ao menos uma letra maiuscula')
+    .regex(/[0-9]/, 'Senha deve conter ao menos um numero')
+    .optional(),
+  avatarUrl: z.string().url('Avatar invalido').optional(),
 });
 
 export const createAppointmentSchema = z.object({
-  professionalId: z.string().uuid('ID do profissional inválido'),
-  serviceId: z.string().uuid('ID do serviço inválido'),
-  scheduledAt: z.string().datetime('Data/hora inválida'),
+  professionalId: z.string().uuid('ID do profissional invalido'),
+  serviceId: z.string().uuid('ID do servico invalido'),
+  scheduledAt: z.string().datetime('Data/hora invalida'),
   notes: z.string().optional(),
 });
 

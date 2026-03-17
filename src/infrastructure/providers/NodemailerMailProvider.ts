@@ -1,6 +1,6 @@
 import nodemailer from 'nodemailer';
-import { IMailProvider, SendMailDTO } from '../../../domain/services/IMailProvider';
-import { logger } from '../../../shared/utils/logger';
+import { IMailProvider, SendMailDTO } from '../../domain/services/IMailProvider';
+import { logger } from '../../shared/utils/logger';
 
 export class NodemailerMailProvider implements IMailProvider {
   private transporter: nodemailer.Transporter;

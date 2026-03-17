@@ -28,14 +28,17 @@ export class LoginUseCase {
   ) {}
 
   async execute({ email, password }: LoginRequest): Promise<LoginResponse> {
-    const user = await this.usersRepository.findByEmail(email);
+    const normalizedEmail = email.trim().toLowerCase();
+    const normalizedPassword = password.trim();
+
+    const user = await this.usersRepository.findByEmail(normalizedEmail);
     if (!user || !user.isActive) {
-      throw new UnauthorizedError('E-mail ou senha inválidos');
+      throw new UnauthorizedError('E-mail ou senha invalidos');
     }
 
-    const passwordMatch = await this.hashProvider.compare(password, user.passwordHash);
+    const passwordMatch = await this.hashProvider.compare(normalizedPassword, user.passwordHash);
     if (!passwordMatch) {
-      throw new UnauthorizedError('E-mail ou senha inválidos');
+      throw new UnauthorizedError('E-mail ou senha invalidos');
     }
 
     const accessToken = this.tokenProvider.generateAccessToken({ sub: user.id, role: user.role });

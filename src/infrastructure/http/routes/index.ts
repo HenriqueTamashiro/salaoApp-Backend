@@ -11,6 +11,7 @@ import { validate } from '../middlewares/validate.middleware';
 import {
   registerSchema,
   loginSchema,
+  updateProfileSchema,
   createAppointmentSchema,
   createServiceSchema,
   updateServiceSchema,
@@ -21,7 +22,6 @@ import {
 
 const router = Router();
 
-// ─── Controllers ────────────────────────────────────────────────────────────
 const auth = new AuthController();
 const services = new ServicesController();
 const professionals = new ProfessionalsController();
@@ -30,14 +30,12 @@ const reviews = new ReviewsController();
 const notifications = new NotificationsController();
 const contact = new ContactController();
 
-// ─── Auth ────────────────────────────────────────────────────────────────────
 router.post('/auth/register', validate(registerSchema), auth.register.bind(auth));
 router.post('/auth/login', validate(loginSchema), auth.login.bind(auth));
 router.post('/auth/refresh', auth.refresh.bind(auth));
 router.get('/auth/profile', ensureAuthenticated, auth.profile.bind(auth));
-router.put('/auth/profile', ensureAuthenticated, auth.updateProfile.bind(auth));
+router.put('/auth/profile', ensureAuthenticated, validate(updateProfileSchema), auth.updateProfile.bind(auth));
 
-// ─── Services (public list; admin CUD) ──────────────────────────────────────
 router.get('/services', services.list.bind(services));
 router.get('/services/:id', services.get.bind(services));
 router.post(
@@ -61,7 +59,6 @@ router.delete(
   services.remove.bind(services),
 );
 
-// ─── Professionals ───────────────────────────────────────────────────────────
 router.get('/professionals', professionals.list.bind(professionals));
 router.get('/professionals/available', professionals.findAvailable.bind(professionals));
 router.get('/professionals/:id', professionals.get.bind(professionals));
@@ -80,7 +77,6 @@ router.post(
   professionals.setAvailability.bind(professionals),
 );
 
-// ─── Appointments ─────────────────────────────────────────────────────────────
 router.post(
   '/appointments',
   ensureAuthenticated,
@@ -97,13 +93,18 @@ router.get(
 router.get('/appointments/:id', ensureAuthenticated, appointments.get.bind(appointments));
 router.patch('/appointments/:id/cancel', ensureAuthenticated, appointments.cancel.bind(appointments));
 router.patch(
+  '/appointments/:id/accept',
+  ensureAuthenticated,
+  ensureRole('ADMIN', 'PROFESSIONAL'),
+  appointments.accept.bind(appointments),
+);
+router.patch(
   '/appointments/:id/status',
   ensureAuthenticated,
   ensureRole('ADMIN', 'PROFESSIONAL'),
   appointments.updateStatus.bind(appointments),
 );
 
-// ─── Reviews ──────────────────────────────────────────────────────────────────
 router.get('/reviews', reviews.list.bind(reviews));
 router.post(
   '/appointments/:appointmentId/reviews',
@@ -113,13 +114,11 @@ router.post(
   reviews.create.bind(reviews),
 );
 
-// ─── Notifications ────────────────────────────────────────────────────────────
 router.get('/notifications', ensureAuthenticated, notifications.list.bind(notifications));
 router.patch('/notifications/read-all', ensureAuthenticated, notifications.markAllAsRead.bind(notifications));
 router.patch('/notifications/:id/read', ensureAuthenticated, notifications.markAsRead.bind(notifications));
 router.delete('/notifications/:id', ensureAuthenticated, notifications.delete.bind(notifications));
 
-// ─── Contact ──────────────────────────────────────────────────────────────────
 router.post('/contact', validate(contactMessageSchema), contact.send.bind(contact));
 router.get(
   '/contact',

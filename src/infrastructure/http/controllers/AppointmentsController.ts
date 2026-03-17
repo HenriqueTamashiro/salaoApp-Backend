@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import {
+  AcceptAppointmentUseCase,
   CreateAppointmentUseCase,
   ListAppointmentsUseCase,
   GetAppointmentUseCase,
@@ -14,7 +15,7 @@ import { PrismaProfessionalsRepository } from '../../database/repositories/Prism
 import { PrismaNotificationsRepository } from '../../database/repositories/PrismaNotificationsRepository';
 import { NodemailerMailProvider } from '../../providers/NodemailerMailProvider';
 import { AuthRequest } from '../middlewares/auth.middleware';
-import { AppointmentStatus } from '../../../domain/repositories/IAppointmentsRepository';
+import { AppointmentStatus } from '../../../domain/entities';
 
 const appointmentsRepo = new PrismaAppointmentsRepository();
 const servicesRepo = new PrismaServicesRepository();
@@ -102,6 +103,17 @@ export class AppointmentsController {
   async updateStatus(req: AuthRequest, res: Response) {
     const useCase = new UpdateAppointmentStatusUseCase(appointmentsRepo);
     const result = await useCase.execute(req.params.id, req.body.status as AppointmentStatus);
+    return res.json(result);
+  }
+
+  async accept(req: AuthRequest, res: Response) {
+    const useCase = new AcceptAppointmentUseCase(
+      appointmentsRepo,
+      profRepo,
+      notificationsRepo,
+      mailProvider,
+    );
+    const result = await useCase.execute(req.params.id, req.user!.id, req.user!.role);
     return res.json(result);
   }
 

@@ -1,5 +1,5 @@
 import bcrypt from 'bcryptjs';
-import { IHashProvider } from '../../../domain/services/IHashProvider';
+import { IHashProvider } from '../../domain/services/IHashProvider';
 
 export class BcryptHashProvider implements IHashProvider {
   async hash(value: string): Promise<string> {

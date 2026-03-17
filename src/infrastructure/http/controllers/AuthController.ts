@@ -40,7 +40,7 @@ export class AuthController {
   }
 
   async updateProfile(req: AuthRequest, res: Response) {
-    const useCase = new UpdateProfileUseCase(usersRepo);
+    const useCase = new UpdateProfileUseCase(usersRepo, hashProvider);
     const result = await useCase.execute(req.user!.id, req.body);
     return res.json(result);
   }

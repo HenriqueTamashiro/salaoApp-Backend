@@ -1,11 +1,11 @@
-import { IAppointmentsRepository } from '../../../domain/repositories/IAppointmentsRepository';
+import { IAppointmentsRepository, FindAppointmentsFilters } from '../../../domain/repositories/IAppointmentsRepository';
 import { IServicesRepository } from '../../../domain/repositories/IServicesRepository';
 import { IClientsRepository } from '../../../domain/repositories/IClientsRepository';
 import { IProfessionalsRepository } from '../../../domain/repositories/IProfessionalsRepository';
 import { INotificationsRepository } from '../../../domain/repositories/INotificationsRepository';
 import { IMailProvider } from '../../../domain/services/IMailProvider';
-import { AppError, NotFoundError, ConflictError, ForbiddenError } from '../../../shared/errors/AppError';
-import { AppointmentStatus, FindAppointmentsFilters } from '../../../domain/repositories/IAppointmentsRepository';
+import { AppointmentStatus } from '../../../domain/entities';
+import { AppError, ConflictError, ForbiddenError, NotFoundError } from '../../../shared/errors/AppError';
 
 interface CreateAppointmentRequest {
   clientId: string;
@@ -32,14 +32,16 @@ export class CreateAppointmentUseCase {
       this.professionalsRepository.findById(professionalId),
     ]);
 
-    if (!service || !service.isActive) throw new NotFoundError('Serviço não encontrado ou inativo');
-    if (!client) throw new NotFoundError('Cliente não encontrado');
-    if (!professional || !professional.isAvailable) throw new NotFoundError('Profissional não encontrado ou indisponível');
+    if (!service || !service.isActive) throw new NotFoundError('Servico nao encontrado ou inativo');
+    if (!client) throw new NotFoundError('Cliente nao encontrado');
+    if (!professional || !professional.isAvailable) throw new NotFoundError('Profissional nao encontrado ou indisponivel');
 
     const endsAt = new Date(scheduledAt.getTime() + service.durationMin * 60 * 1000);
 
     const conflict = await this.appointmentsRepository.findConflict(professionalId, scheduledAt, endsAt);
-    if (conflict) throw new ConflictError('Horário indisponível. O profissional já tem um agendamento nesse período.');
+    if (conflict) {
+      throw new ConflictError('Horario indisponivel. O profissional ja tem um agendamento nesse periodo.');
+    }
 
     const appointment = await this.appointmentsRepository.create({
       clientId,
@@ -51,39 +53,36 @@ export class CreateAppointmentUseCase {
       notes,
     });
 
-    // Notify client
     await this.notificationsRepository.create({
       userId: client.userId,
-      title: 'Agendamento confirmado! ✂️',
-      message: `Seu agendamento de ${service.title} foi confirmado para ${scheduledAt.toLocaleString('pt-BR')}.`,
-      type: 'appointment_confirmed',
+      title: 'Agendamento solicitado',
+      message: `Recebemos sua solicitacao de ${service.title} para ${scheduledAt.toLocaleString('pt-BR')}. Aguarde a confirmacao do profissional.`,
+      type: 'appointment_pending',
     });
 
-    // Notify professional
     await this.notificationsRepository.create({
       userId: professional.userId,
-      title: 'Novo agendamento',
-      message: `Você tem um novo agendamento de ${service.title} em ${scheduledAt.toLocaleString('pt-BR')}.`,
+      title: 'Novo agendamento pendente',
+      message: `Voce recebeu uma solicitacao de ${service.title} em ${scheduledAt.toLocaleString('pt-BR')}.`,
       type: 'appointment_new',
     });
 
-    // Send confirmation email
     if (client.user?.email) {
       await this.mailProvider.sendMail({
         to: { name: client.user.name, email: client.user.email },
-        subject: `✂️ Agendamento confirmado — ${service.title}`,
+        subject: `Solicitacao de agendamento recebida - ${service.title}`,
         html: `
-          <h2>Olá, ${client.user.name}! 👋</h2>
-          <p>Seu agendamento foi confirmado com sucesso!</p>
+          <h2>Ola, ${client.user.name}!</h2>
+          <p>Recebemos sua solicitacao de agendamento.</p>
           <ul>
-            <li><strong>Serviço:</strong> ${service.title}</li>
+            <li><strong>Servico:</strong> ${service.title}</li>
             <li><strong>Profissional:</strong> ${professional.user?.name}</li>
             <li><strong>Data/Hora:</strong> ${scheduledAt.toLocaleString('pt-BR')}</li>
-            <li><strong>Duração:</strong> ${service.durationMin} minutos</li>
+            <li><strong>Duracao:</strong> ${service.durationMin} minutos</li>
             <li><strong>Valor:</strong> R$ ${Number(service.price).toFixed(2)}</li>
           </ul>
-          <p>Endereço: ${process.env.SALON_ADDRESS}</p>
-          <p>Até logo! — <strong>${process.env.SALON_NAME}</strong></p>
+          <p>Endereco: ${process.env.SALON_ADDRESS}</p>
+          <p>Assim que o profissional aceitar, voce recebera a confirmacao.</p>
         `,
       });
     }
@@ -105,7 +104,7 @@ export class GetAppointmentUseCase {
 
   async execute(id: string, requesterId: string, requesterRole: string) {
     const appointment = await this.appointmentsRepository.findById(id);
-    if (!appointment) throw new NotFoundError('Agendamento não encontrado');
+    if (!appointment) throw new NotFoundError('Agendamento nao encontrado');
 
     const isOwner =
       appointment.client?.userId === requesterId ||
@@ -126,10 +125,10 @@ export class CancelAppointmentUseCase {
 
   async execute(id: string, requesterId: string, requesterRole: string, cancelReason?: string) {
     const appointment = await this.appointmentsRepository.findById(id);
-    if (!appointment) throw new NotFoundError('Agendamento não encontrado');
+    if (!appointment) throw new NotFoundError('Agendamento nao encontrado');
 
-    if (appointment.status === 'CANCELLED') throw new AppError('Agendamento já está cancelado');
-    if (appointment.status === 'COMPLETED') throw new AppError('Não é possível cancelar um agendamento concluído');
+    if (appointment.status === 'CANCELLED') throw new AppError('Agendamento ja esta cancelado');
+    if (appointment.status === 'COMPLETED') throw new AppError('Nao e possivel cancelar um agendamento concluido');
 
     const isOwner =
       appointment.client?.userId === requesterId ||
@@ -160,8 +159,70 @@ export class UpdateAppointmentStatusUseCase {
 
   async execute(id: string, status: AppointmentStatus) {
     const appointment = await this.appointmentsRepository.findById(id);
-    if (!appointment) throw new NotFoundError('Agendamento não encontrado');
+    if (!appointment) throw new NotFoundError('Agendamento nao encontrado');
     return this.appointmentsRepository.update(id, { status });
+  }
+}
+
+export class AcceptAppointmentUseCase {
+  constructor(
+    private appointmentsRepository: IAppointmentsRepository,
+    private professionalsRepository: IProfessionalsRepository,
+    private notificationsRepository: INotificationsRepository,
+    private mailProvider: IMailProvider,
+  ) {}
+
+  async execute(id: string, requesterId: string, requesterRole: string) {
+    const appointment = await this.appointmentsRepository.findById(id);
+    if (!appointment) throw new NotFoundError('Agendamento nao encontrado');
+
+    if (requesterRole !== 'PROFESSIONAL' && requesterRole !== 'ADMIN') {
+      throw new ForbiddenError('Voce nao tem permissao para aceitar este agendamento');
+    }
+
+    if (requesterRole === 'PROFESSIONAL') {
+      const professional = await this.professionalsRepository.findByUserId(requesterId);
+      if (!professional || professional.id !== appointment.professionalId) {
+        throw new ForbiddenError('Voce so pode aceitar seus proprios agendamentos');
+      }
+    }
+
+    if (appointment.status === 'CONFIRMED') {
+      return appointment;
+    }
+
+    if (appointment.status !== 'PENDING') {
+      throw new AppError('Somente agendamentos pendentes podem ser aceitos');
+    }
+
+    const updated = await this.appointmentsRepository.update(id, { status: 'CONFIRMED' });
+
+    if (appointment.client?.userId) {
+      await this.notificationsRepository.create({
+        userId: appointment.client.userId,
+        title: 'Agendamento confirmado',
+        message: `Seu agendamento de ${appointment.service?.title} foi aceito pelo profissional.`,
+        type: 'appointment_confirmed',
+      });
+
+      if (appointment.client.user?.email) {
+        await this.mailProvider.sendMail({
+          to: { name: appointment.client.user.name, email: appointment.client.user.email },
+          subject: `Agendamento confirmado - ${appointment.service?.title}`,
+          html: `
+            <h2>Ola, ${appointment.client.user.name}!</h2>
+            <p>Seu agendamento foi aceito pelo profissional.</p>
+            <ul>
+              <li><strong>Servico:</strong> ${appointment.service?.title}</li>
+              <li><strong>Profissional:</strong> ${appointment.professional?.user?.name}</li>
+              <li><strong>Data/Hora:</strong> ${new Date(appointment.scheduledAt).toLocaleString('pt-BR')}</li>
+            </ul>
+          `,
+        });
+      }
+    }
+
+    return updated;
   }
 }
 
