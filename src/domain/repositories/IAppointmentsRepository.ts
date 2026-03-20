@@ -31,7 +31,7 @@ export interface FindAppointmentsFilters {
 export interface IAppointmentsRepository {
   findById(id: string): Promise<Appointment | null>;
   findAll(filters: FindAppointmentsFilters): Promise<{ appointments: Appointment[]; total: number }>;
-  findConflict(professionalId: string, scheduledAt: Date, endsAt: Date, excludeId?: string): Promise<Appointment | null>;
+  findConflict(professionalId: string, serviceId: string, scheduledAt: Date, endsAt: Date, excludeId?: string): Promise<Appointment | null>;
   create(data: CreateAppointmentDTO): Promise<Appointment>;
   update(id: string, data: UpdateAppointmentDTO): Promise<Appointment>;
   countByStatus(from: Date, to: Date): Promise<Record<AppointmentStatus, number>>;

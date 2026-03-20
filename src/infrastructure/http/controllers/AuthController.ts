@@ -5,12 +5,16 @@ import { RefreshTokenUseCase } from '../../../application/use-cases/auth/Refresh
 import { GetProfileUseCase, UpdateProfileUseCase } from '../../../application/use-cases/auth/ProfileUseCases';
 import { PrismaUsersRepository } from '../../database/repositories/PrismaUsersRepository';
 import { PrismaClientsRepository } from '../../database/repositories/PrismaClientsRepository';
+import { PrismaProfessionalsRepository } from '../../database/repositories/PrismaProfessionalsRepository';
+import { PrismaAppointmentsRepository } from '../../database/repositories/PrismaAppointmentsRepository';
 import { BcryptHashProvider } from '../../providers/BcryptHashProvider';
 import { JwtTokenProvider } from '../../providers/JwtTokenProvider';
 import { AuthRequest } from '../middlewares/auth.middleware';
 
 const usersRepo = new PrismaUsersRepository();
 const clientsRepo = new PrismaClientsRepository();
+const professionalsRepo = new PrismaProfessionalsRepository();
+const appointmentsRepo = new PrismaAppointmentsRepository();
 const hashProvider = new BcryptHashProvider();
 const tokenProvider = new JwtTokenProvider();
 
@@ -34,7 +38,12 @@ export class AuthController {
   }
 
   async profile(req: AuthRequest, res: Response) {
-    const useCase = new GetProfileUseCase(usersRepo);
+    const useCase = new GetProfileUseCase(
+      usersRepo,
+      clientsRepo,
+      professionalsRepo,
+      appointmentsRepo,
+    );
     const result = await useCase.execute(req.user!.id);
     return res.json(result);
   }

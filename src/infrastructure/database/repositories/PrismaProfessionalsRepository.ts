@@ -8,6 +8,118 @@ import {
 import { Professional, Availability } from '../../../domain/entities';
 
 export class PrismaProfessionalsRepository implements IProfessionalsRepository {
+  private formatTime(date: Date): string {
+    return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+  }
+
+  private timeToMinutes(time: string): number {
+    const [hours, minutes] = time.split(':').map(Number);
+    return hours * 60 + minutes;
+  }
+
+  private isSameDay(start: Date, end: Date): boolean {
+    return (
+      start.getFullYear() === end.getFullYear() &&
+      start.getMonth() === end.getMonth() &&
+      start.getDate() === end.getDate()
+    );
+  }
+
+  private canAcceptServiceAtSameTime(
+    requestedServiceId: string,
+    overlappingAppointments: Array<{ serviceId: string }>,
+    activeServicesCount: number,
+    linkedActiveServicesCount: number
+  ): boolean {
+    const handlesAllServices = activeServicesCount > 0 && linkedActiveServicesCount === activeServicesCount;
+
+    if (!handlesAllServices) {
+      return overlappingAppointments.length === 0;
+    }
+
+    return !overlappingAppointments.some((appointment) => appointment.serviceId === requestedServiceId);
+  }
+
+  private async findSchedulableProfessionals(
+    serviceId: string,
+    date: Date,
+    excludeAppointmentId?: string,
+    professionalId?: string
+  ): Promise<Professional[]> {
+    const service = await prisma.service.findUnique({
+      where: { id: serviceId },
+      select: { durationMin: true, isActive: true },
+    });
+
+    if (!service || !service.isActive) {
+      return [];
+    }
+
+    const endsAt = new Date(date.getTime() + service.durationMin * 60 * 1000);
+    if (!this.isSameDay(date, endsAt)) {
+      return [];
+    }
+
+    const dayOfWeek = date.getDay();
+    const selectedMinutes = date.getHours() * 60 + date.getMinutes();
+    const endMinutes = endsAt.getHours() * 60 + endsAt.getMinutes();
+    const startTime = this.formatTime(date);
+    const endTime = this.formatTime(endsAt);
+    const activeServicesCount = await prisma.service.count({ where: { isActive: true } });
+
+    const result = await prisma.professional.findMany({
+      where: {
+        ...(professionalId ? { id: professionalId } : {}),
+        isAvailable: true,
+        professionalServices: { some: { serviceId } },
+        availabilities: {
+          some: {
+            dayOfWeek,
+            isActive: true,
+            startTime: { lte: startTime },
+            endTime: { gte: endTime },
+          },
+        },
+      },
+      include: {
+        user: true,
+        availabilities: {
+          where: { dayOfWeek, isActive: true },
+        },
+        professionalServices: {
+          where: { service: { isActive: true } },
+          select: { serviceId: true },
+        },
+        appointments: {
+          where: {
+            id: excludeAppointmentId ? { not: excludeAppointmentId } : undefined,
+            status: { notIn: ['CANCELLED', 'NO_SHOW'] },
+            scheduledAt: { lt: endsAt },
+            endsAt: { gt: date },
+          },
+          select: { serviceId: true },
+        },
+      },
+    });
+
+    const filtered = result.filter((professional) =>
+      professional.availabilities.some((availability) => {
+        const startAvailabilityMinutes = this.timeToMinutes(availability.startTime);
+        const endAvailabilityMinutes = this.timeToMinutes(availability.endTime);
+
+        return selectedMinutes >= startAvailabilityMinutes && endMinutes <= endAvailabilityMinutes;
+      }) &&
+      this.canAcceptServiceAtSameTime(
+        serviceId,
+        professional.appointments,
+        activeServicesCount,
+        professional.professionalServices.length
+      )
+    );
+
+    return filtered as Professional[];
+  }
+
   async findById(id: string): Promise<Professional | null> {
     const result = await prisma.professional.findUnique({
       where: { id },
@@ -38,17 +150,24 @@ export class PrismaProfessionalsRepository implements IProfessionalsRepository {
     return { professionals: professionals as Professional[], total };
   }
 
-  async findAvailableForService(serviceId: string, date: Date): Promise<Professional[]> {
-    const dayOfWeek = date.getDay();
-    const result = await prisma.professional.findMany({
-      where: {
-        isAvailable: true,
-        professionalServices: { some: { serviceId } },
-        availabilities: { some: { dayOfWeek, isActive: true } },
-      },
-      include: { user: true },
-    });
-    return result as Professional[];
+  async findAvailableForService(serviceId: string, date: Date, excludeAppointmentId?: string): Promise<Professional[]> {
+    return this.findSchedulableProfessionals(serviceId, date, excludeAppointmentId);
+  }
+
+  async canScheduleServiceAt(
+    professionalId: string,
+    serviceId: string,
+    scheduledAt: Date,
+    excludeAppointmentId?: string
+  ): Promise<boolean> {
+    const professionals = await this.findSchedulableProfessionals(
+      serviceId,
+      scheduledAt,
+      excludeAppointmentId,
+      professionalId
+    );
+
+    return professionals.length > 0;
   }
 
   async create(data: CreateProfessionalDTO): Promise<Professional> {

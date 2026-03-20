@@ -14,6 +14,20 @@ const includeRelations = {
 };
 
 export class PrismaAppointmentsRepository implements IAppointmentsRepository {
+  private async professionalHandlesAllActiveServices(professionalId: string): Promise<boolean> {
+    const [activeServicesCount, linkedServicesCount] = await prisma.$transaction([
+      prisma.service.count({ where: { isActive: true } }),
+      prisma.professionalService.count({
+        where: {
+          professionalId,
+          service: { isActive: true },
+        },
+      }),
+    ]);
+
+    return activeServicesCount > 0 && linkedServicesCount === activeServicesCount;
+  }
+
   async findById(id: string): Promise<Appointment | null> {
     const result = await prisma.appointment.findUnique({
       where: { id },
@@ -52,18 +66,32 @@ export class PrismaAppointmentsRepository implements IAppointmentsRepository {
     return { appointments: appointments as unknown as Appointment[], total };
   }
 
-  async findConflict(professionalId: string, scheduledAt: Date, endsAt: Date, excludeId?: string): Promise<Appointment | null> {
-    const result = await prisma.appointment.findFirst({
+  async findConflict(
+    professionalId: string,
+    serviceId: string,
+    scheduledAt: Date,
+    endsAt: Date,
+    excludeId?: string
+  ): Promise<Appointment | null> {
+    const handlesAllServices = await this.professionalHandlesAllActiveServices(professionalId);
+
+    const overlappingAppointments = await prisma.appointment.findMany({
       where: {
         professionalId,
         id: excludeId ? { not: excludeId } : undefined,
         status: { notIn: ['CANCELLED', 'NO_SHOW'] },
-        OR: [
-          { scheduledAt: { lt: endsAt }, endsAt: { gt: scheduledAt } },
-        ],
+        scheduledAt: { lt: endsAt },
+        endsAt: { gt: scheduledAt },
       },
+      include: { service: true },
     });
-    return result as Appointment | null;
+
+    if (!handlesAllServices) {
+      return (overlappingAppointments[0] as unknown as Appointment | undefined) ?? null;
+    }
+
+    const sameServiceConflict = overlappingAppointments.find((appointment) => appointment.serviceId === serviceId);
+    return (sameServiceConflict as unknown as Appointment | undefined) ?? null;
   }
 
   async create(data: CreateAppointmentDTO): Promise<Appointment> {

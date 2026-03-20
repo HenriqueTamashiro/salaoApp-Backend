@@ -49,8 +49,12 @@ export class ProfessionalsController {
 
   async findAvailable(req: Request, res: Response) {
     const useCase = new FindAvailableProfessionalsUseCase(profRepo);
-    const { serviceId, date } = req.query as { serviceId: string; date: string };
-    const result = await useCase.execute(serviceId, new Date(date));
+    const { serviceId, date, excludeAppointmentId } = req.query as {
+      serviceId: string;
+      date: string;
+      excludeAppointmentId?: string;
+    };
+    const result = await useCase.execute(serviceId, new Date(date), excludeAppointmentId);
     return res.json(result);
   }
 }

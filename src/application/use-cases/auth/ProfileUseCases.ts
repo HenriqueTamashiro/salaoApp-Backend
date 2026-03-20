@@ -1,16 +1,59 @@
 import { IUsersRepository } from '../../../domain/repositories/IUsersRepository';
+import { IClientsRepository } from '../../../domain/repositories/IClientsRepository';
+import { IProfessionalsRepository } from '../../../domain/repositories/IProfessionalsRepository';
+import { IAppointmentsRepository } from '../../../domain/repositories/IAppointmentsRepository';
 import { IHashProvider } from '../../../domain/services/IHashProvider';
 import { ConflictError, NotFoundError } from '../../../shared/errors/AppError';
 
 export class GetProfileUseCase {
-  constructor(private usersRepository: IUsersRepository) {}
+  constructor(
+    private usersRepository: IUsersRepository,
+    private clientsRepository: IClientsRepository,
+    private professionalsRepository: IProfessionalsRepository,
+    private appointmentsRepository: IAppointmentsRepository,
+  ) {}
 
   async execute(userId: string) {
     const user = await this.usersRepository.findById(userId);
     if (!user) throw new NotFoundError('Usuario nao encontrado');
 
     const { passwordHash, ...profile } = user;
-    return profile;
+
+    if (user.role === 'CLIENT') {
+      const client = await this.clientsRepository.findByUserId(userId);
+      const appointments = client
+        ? await this.appointmentsRepository.findAll({ clientId: client.id, page: 1, limit: 100 })
+        : { appointments: [], total: 0 };
+
+      return {
+        ...profile,
+        client,
+        appointments: appointments.appointments,
+        appointmentsTotal: appointments.total,
+      };
+    }
+
+    if (user.role === 'PROFESSIONAL') {
+      const professional = await this.professionalsRepository.findByUserId(userId);
+      const appointments = professional
+        ? await this.appointmentsRepository.findAll({ professionalId: professional.id, page: 1, limit: 100 })
+        : { appointments: [], total: 0 };
+
+      return {
+        ...profile,
+        professional,
+        appointments: appointments.appointments,
+        appointmentsTotal: appointments.total,
+      };
+    }
+
+    const appointments = await this.appointmentsRepository.findAll({ page: 1, limit: 100 });
+
+    return {
+      ...profile,
+      appointments: appointments.appointments,
+      appointmentsTotal: appointments.total,
+    };
   }
 }
 

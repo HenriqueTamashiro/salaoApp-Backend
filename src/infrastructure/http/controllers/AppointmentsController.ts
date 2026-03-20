@@ -7,6 +7,7 @@ import {
   CancelAppointmentUseCase,
   UpdateAppointmentStatusUseCase,
   DashboardUseCase,
+  RescheduleAppointmentUseCase,
 } from '../../../application/use-cases/appointments/AppointmentUseCases';
 import { PrismaAppointmentsRepository } from '../../database/repositories/PrismaAppointmentsRepository';
 import { PrismaServicesRepository } from '../../database/repositories/PrismaServicesRepository';
@@ -114,6 +115,26 @@ export class AppointmentsController {
       mailProvider,
     );
     const result = await useCase.execute(req.params.id, req.user!.id, req.user!.role);
+    return res.json(result);
+  }
+
+  async reschedule(req: AuthRequest, res: Response) {
+    const useCase = new RescheduleAppointmentUseCase(
+      appointmentsRepo,
+      servicesRepo,
+      profRepo,
+      notificationsRepo,
+      mailProvider,
+    );
+
+    const result = await useCase.execute({
+      id: req.params.id,
+      requesterId: req.user!.id,
+      requesterRole: req.user!.role,
+      scheduledAt: new Date(req.body.scheduledAt),
+      notes: req.body.notes,
+    });
+
     return res.json(result);
   }
 

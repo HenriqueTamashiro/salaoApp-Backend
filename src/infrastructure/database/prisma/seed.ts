@@ -3,14 +3,173 @@ import bcrypt from 'bcryptjs';
 
 const prisma = new PrismaClient();
 
-async function main() {
-  console.log('🌱 Iniciando seed...');
+const defaultAvailabilities = [
+  { dayOfWeek: 1, startTime: '09:00', endTime: '18:00' },
+  { dayOfWeek: 2, startTime: '09:00', endTime: '18:00' },
+  { dayOfWeek: 3, startTime: '09:00', endTime: '18:00' },
+  { dayOfWeek: 4, startTime: '09:00', endTime: '18:00' },
+  { dayOfWeek: 5, startTime: '09:00', endTime: '18:00' },
+];
 
-  // Admin
+const professionalsSeed = [
+  {
+    name: 'Ana Carolina',
+    email: 'anacarolina@karollnovoestilo.com.br',
+    password: 'Prof@123',
+    phone: '(11) 91234-5678',
+    bio: 'Especialista em cortes femininos e coloracao.',
+    specialties: ['Corte Feminino', 'Coloracao', 'Escova'],
+    serviceMatchers: ['Corte Feminino', 'Coloracao'],
+  },
+  {
+    name: 'Carlos Eduardo',
+    email: 'carloseduardo@karollnovoestilo.com.br',
+    password: 'Prof@123',
+    phone: '(11) 92345-6789',
+    bio: 'Barbeiro e especialista em cortes masculinos.',
+    specialties: ['Corte Masculino', 'Barba', 'Acabamento'],
+    serviceMatchers: ['Corte Masculino'],
+  },
+  {
+    name: 'Beatriz Lima',
+    email: 'beatrizlima@karollnovoestilo.com.br',
+    password: 'Prof@123',
+    phone: '(11) 93456-7890',
+    bio: 'Especialista em manicure e cuidados com as unhas.',
+    specialties: ['Manicure', 'Pedicure', 'Spa dos Pes'],
+    serviceMatchers: ['Manicure', 'Pedicure'],
+  },
+  {
+    name: 'Camila Rocha',
+    email: 'camilarocha@karollnovoestilo.com.br',
+    password: 'Prof@123',
+    phone: '(11) 94567-8901',
+    bio: 'Esteticista focada em limpeza e hidratacao facial.',
+    specialties: ['Hidratacao Facial', 'Limpeza de Pele'],
+    serviceMatchers: ['Hidratacao Facial'],
+  },
+];
+
+const servicesData = [
+  {
+    title: 'Corte Feminino',
+    description: 'Inclui consulta, lavagem, corte e finalizacao.',
+    price: 45.0,
+    durationMin: 30,
+    category: ServiceCategory.HAIR,
+    imageUrl: 'https://images.pexels.com/photos/3993320/pexels-photo-3993320.jpeg',
+  },
+  {
+    title: 'Corte Masculino',
+    description: 'Corte classico com acabamento profissional.',
+    price: 30.0,
+    durationMin: 30,
+    category: ServiceCategory.HAIR,
+    imageUrl: 'https://images.pexels.com/photos/3998417/pexels-photo-3998417.jpeg',
+  },
+  {
+    title: 'Coloracao',
+    description: 'Processo completo de coloracao com produtos profissionais.',
+    price: 85.0,
+    durationMin: 90,
+    category: ServiceCategory.HAIR,
+    imageUrl: 'https://images.pexels.com/photos/3993123/pexels-photo-3993123.jpeg',
+  },
+  {
+    title: 'Manicure',
+    description: 'Modelagem de unhas e cuidados com cuticulas.',
+    price: 35.0,
+    durationMin: 45,
+    category: ServiceCategory.NAILS,
+    imageUrl: 'https://images.pexels.com/photos/939836/pexels-photo-939836.jpeg',
+  },
+  {
+    title: 'Pedicure',
+    description: 'Tratamento completo de spa para os pes.',
+    price: 55.0,
+    durationMin: 60,
+    category: ServiceCategory.NAILS,
+    imageUrl: 'https://images.pexels.com/photos/3997385/pexels-photo-3997385.jpeg',
+  },
+  {
+    title: 'Hidratacao Facial',
+    description: 'Tratamento de limpeza profunda e hidratacao para todos os tipos de pele.',
+    price: 70.0,
+    durationMin: 60,
+    category: ServiceCategory.FACE,
+    imageUrl: 'https://images.pexels.com/photos/3985329/pexels-photo-3985329.jpeg',
+  },
+];
+
+async function upsertProfessional(professionalSeed: (typeof professionalsSeed)[number]) {
+  const passwordHash = await bcrypt.hash(professionalSeed.password, 10);
+  const user = await prisma.user.upsert({
+    where: { email: professionalSeed.email },
+    update: {
+      name: professionalSeed.name,
+      phone: professionalSeed.phone,
+      role: 'PROFESSIONAL',
+      passwordHash,
+    },
+    create: {
+      name: professionalSeed.name,
+      email: professionalSeed.email,
+      passwordHash,
+      role: 'PROFESSIONAL',
+      phone: professionalSeed.phone,
+    },
+  });
+
+  const professional = await prisma.professional.upsert({
+    where: { userId: user.id },
+    update: {
+      bio: professionalSeed.bio,
+      specialties: professionalSeed.specialties,
+      isAvailable: true,
+    },
+    create: {
+      userId: user.id,
+      bio: professionalSeed.bio,
+      specialties: professionalSeed.specialties,
+      isAvailable: true,
+    },
+  });
+
+  for (const availability of defaultAvailabilities) {
+    await prisma.availability.upsert({
+      where: {
+        professionalId_dayOfWeek: {
+          professionalId: professional.id,
+          dayOfWeek: availability.dayOfWeek,
+        },
+      },
+      update: {
+        startTime: availability.startTime,
+        endTime: availability.endTime,
+        isActive: true,
+      },
+      create: {
+        professionalId: professional.id,
+        ...availability,
+      },
+    });
+  }
+
+  return professional;
+}
+
+async function main() {
+  console.log('Iniciando seed...');
+
   const adminHash = await bcrypt.hash('Admin@123', 10);
-  const admin = await prisma.user.upsert({
+  await prisma.user.upsert({
     where: { email: 'admin@karollnovoestilo.com.br' },
-    update: {},
+    update: {
+      name: 'Administrador',
+      phone: '(11) 98989-4471',
+      role: 'ADMIN',
+      passwordHash: adminHash,
+    },
     create: {
       name: 'Administrador',
       email: 'admin@karollnovoestilo.com.br',
@@ -20,128 +179,68 @@ async function main() {
     },
   });
 
-  // Professional user
-  const profHash = await bcrypt.hash('Prof@123', 10);
-  const profUser = await prisma.user.upsert({
-    where: { email: 'anacarolina@karollnovoestilo.com.br' },
-    update: {},
-    create: {
-      name: 'Ana Carolina',
-      email: 'anacarolina@karollnovoestilo.com.br',
-      passwordHash: profHash,
-      role: 'PROFESSIONAL',
-      phone: '(11) 91234-5678',
+  const professionals = await Promise.all(professionalsSeed.map(upsertProfessional));
+
+  const services = [];
+  for (const serviceData of servicesData) {
+    const existing = await prisma.service.findFirst({ where: { title: serviceData.title } });
+    const service = existing
+      ? await prisma.service.update({
+          where: { id: existing.id },
+          data: serviceData,
+        })
+      : await prisma.service.create({ data: serviceData });
+
+    services.push(service);
+  }
+
+  await prisma.professionalService.deleteMany({
+    where: {
+      professionalId: {
+        in: professionals.map((professional) => professional.id),
+      },
     },
   });
 
-  const professional = await prisma.professional.upsert({
-    where: { userId: profUser.id },
-    update: {},
-    create: {
-      userId: profUser.id,
-      bio: 'Cabeleireira profissional com mais de 10 anos de experiência.',
-      specialties: ['Corte', 'Coloração', 'Tratamentos'],
-      isAvailable: true,
-    },
-  });
-
-  // Availabilities: Terça a Domingo (1-6), exceto Segunda (0)
-  const availabilities = [
-    { dayOfWeek: 2, startTime: '09:00', endTime: '19:00' }, // Terça
-    { dayOfWeek: 3, startTime: '09:00', endTime: '19:00' }, // Quarta
-    { dayOfWeek: 4, startTime: '09:00', endTime: '19:00' }, // Quinta
-    { dayOfWeek: 5, startTime: '09:00', endTime: '19:00' }, // Sexta
-    { dayOfWeek: 6, startTime: '09:00', endTime: '19:00' }, // Sábado
-    { dayOfWeek: 0, startTime: '10:00', endTime: '17:00' }, // Domingo
-  ];
-
-  for (const av of availabilities) {
-    await prisma.availability.upsert({
-      where: { professionalId_dayOfWeek: { professionalId: professional.id, dayOfWeek: av.dayOfWeek } },
-      update: {},
-      create: { professionalId: professional.id, ...av },
+  for (const professionalSeed of professionalsSeed) {
+    const linkedProfessional = await prisma.professional.findFirst({
+      where: {
+        user: { email: professionalSeed.email },
+      },
     });
+
+    if (!linkedProfessional) continue;
+
+    const matchedServices = services.filter((service) =>
+      professionalSeed.serviceMatchers.some((matcher) => service.title.toLowerCase().includes(matcher.toLowerCase()))
+    );
+
+    for (const service of matchedServices) {
+      await prisma.professionalService.upsert({
+        where: {
+          professionalId_serviceId: {
+            professionalId: linkedProfessional.id,
+            serviceId: service.id,
+          },
+        },
+        update: {},
+        create: {
+          professionalId: linkedProfessional.id,
+          serviceId: service.id,
+        },
+      });
+    }
   }
 
-  // Services
-  const servicesData = [
-    {
-      title: 'Corte de Cabelo Feminino',
-      description: 'Inclui consulta, lavagem, corte e escova para estilização.',
-      price: 45.0,
-      durationMin: 45,
-      category: ServiceCategory.HAIR,
-      imageUrl: 'https://images.pexels.com/photos/3993320/pexels-photo-3993320.jpeg',
-    },
-    {
-      title: 'Corte de Cabelo Masculino',
-      description: 'Corte clássico com estilo e acabamento profissional.',
-      price: 30.0,
-      durationMin: 30,
-      category: ServiceCategory.HAIR,
-      imageUrl: 'https://images.pexels.com/photos/3998417/pexels-photo-3998417.jpeg',
-    },
-    {
-      title: 'Coloração',
-      description: 'Processo de coloração completo com produtos profissionais.',
-      price: 85.0,
-      durationMin: 90,
-      category: ServiceCategory.HAIR,
-      imageUrl: 'https://images.pexels.com/photos/3993123/pexels-photo-3993123.jpeg',
-    },
-    {
-      title: 'Manicure',
-      description: 'Modelagem de unhas, cuidados com cutículas, massagem nas mãos e polimento.',
-      price: 35.0,
-      durationMin: 45,
-      category: ServiceCategory.NAILS,
-      imageUrl: 'https://images.pexels.com/photos/939836/pexels-photo-939836.jpeg',
-    },
-    {
-      title: 'Pedicure',
-      description: 'Tratamento completo de spa para os pés.',
-      price: 55.0,
-      durationMin: 60,
-      category: ServiceCategory.NAILS,
-      imageUrl: 'https://images.pexels.com/photos/3997385/pexels-photo-3997385.jpeg',
-    },
-    {
-      title: 'Hidratação Facial',
-      description: 'Tratamento de limpeza profunda e hidratação para todos os tipos de pele.',
-      price: 70.0,
-      durationMin: 60,
-      category: ServiceCategory.FACE,
-      imageUrl: 'https://images.pexels.com/photos/3985329/pexels-photo-3985329.jpeg',
-    },
-  ];
-
-  const createdServices: string[] = [];
-  for (const svc of servicesData) {
-    const service = await prisma.service.upsert({
-      where: { id: svc.title }, // workaround: use title as lookup (não existe unique, mas evita duplicatas no seed)
-      update: {},
-      create: svc,
-    }).catch(async () => {
-      const existing = await prisma.service.findFirst({ where: { title: svc.title } });
-      return existing!;
-    });
-    createdServices.push(service.id);
-  }
-
-  // Link professional to all services
-  for (const serviceId of createdServices) {
-    await prisma.professionalService.upsert({
-      where: { professionalId_serviceId: { professionalId: professional.id, serviceId } },
-      update: {},
-      create: { professionalId: professional.id, serviceId },
-    });
-  }
-
-  // Sample client
   const clientHash = await bcrypt.hash('Client@123', 10);
   const clientUser = await prisma.user.upsert({
     where: { email: 'cliente@example.com' },
-    update: {},
+    update: {
+      name: 'Jennifer Lawrence',
+      phone: '(11) 99999-0000',
+      role: 'CLIENT',
+      passwordHash: clientHash,
+    },
     create: {
       name: 'Jennifer Lawrence',
       email: 'cliente@example.com',
@@ -157,16 +256,19 @@ async function main() {
     create: { userId: clientUser.id },
   });
 
-  console.log('✅ Seed concluído!');
-  console.log(`\n📋 Credenciais de acesso:`);
-  console.log(`   Admin:        admin@karollnovoestilo.com.br / Admin@123`);
-  console.log(`   Profissional: anacarolina@karollnovoestilo.com.br / Prof@123`);
-  console.log(`   Cliente:      cliente@example.com / Client@123`);
+  console.log('Seed concluido!');
+  console.log('\nCredenciais de acesso:');
+  console.log('  Admin:        admin@karollnovoestilo.com.br / Admin@123');
+  console.log('  Profissional: anacarolina@karollnovoestilo.com.br / Prof@123');
+  console.log('  Profissional: carloseduardo@karollnovoestilo.com.br / Prof@123');
+  console.log('  Profissional: beatrizlima@karollnovoestilo.com.br / Prof@123');
+  console.log('  Profissional: camilarocha@karollnovoestilo.com.br / Prof@123');
+  console.log('  Cliente:      cliente@example.com / Client@123');
 }
 
 main()
-  .catch((e) => {
-    console.error(e);
+  .catch((error) => {
+    console.error(error);
     process.exit(1);
   })
   .finally(async () => {

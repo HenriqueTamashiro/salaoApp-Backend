@@ -52,7 +52,7 @@ export class SetAvailabilityUseCase {
 export class FindAvailableProfessionalsUseCase {
   constructor(private professionalsRepository: IProfessionalsRepository) {}
 
-  async execute(serviceId: string, date: Date) {
-    return this.professionalsRepository.findAvailableForService(serviceId, date);
+  async execute(serviceId: string, date: Date, excludeAppointmentId?: string) {
+    return this.professionalsRepository.findAvailableForService(serviceId, date, excludeAppointmentId);
   }
 }

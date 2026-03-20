@@ -23,7 +23,13 @@ export interface IProfessionalsRepository {
   findById(id: string): Promise<Professional | null>;
   findByUserId(userId: string): Promise<Professional | null>;
   findAll(page: number, limit: number): Promise<{ professionals: Professional[]; total: number }>;
-  findAvailableForService(serviceId: string, date: Date): Promise<Professional[]>;
+  findAvailableForService(serviceId: string, date: Date, excludeAppointmentId?: string): Promise<Professional[]>;
+  canScheduleServiceAt(
+    professionalId: string,
+    serviceId: string,
+    scheduledAt: Date,
+    excludeAppointmentId?: string
+  ): Promise<boolean>;
   create(data: CreateProfessionalDTO): Promise<Professional>;
   update(id: string, data: UpdateProfessionalDTO): Promise<Professional>;
   getAvailabilities(professionalId: string): Promise<Availability[]>;

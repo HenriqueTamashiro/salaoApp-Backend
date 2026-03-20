@@ -36,6 +36,11 @@ export const createAppointmentSchema = z.object({
   notes: z.string().optional(),
 });
 
+export const rescheduleAppointmentSchema = z.object({
+  scheduledAt: z.string().datetime('Data/hora invalida'),
+  notes: z.string().optional(),
+});
+
 export const createServiceSchema = z.object({
   title: z.string().min(3),
   description: z.string().min(5),

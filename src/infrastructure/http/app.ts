@@ -9,37 +9,54 @@ import { errorHandler } from './middlewares/error.middleware';
 
 export const app = express();
 
-// ─── Security ────────────────────────────────────────────────────────────────
 app.use(helmet());
-app.use(cors({
-  origin: process.env.CORS_ORIGIN ?? '*',
-  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
-  allowedHeaders: ['Content-Type', 'Authorization'],
-}));
+app.use(
+  cors({
+    origin: process.env.CORS_ORIGIN ?? '*',
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
+    allowedHeaders: ['Content-Type', 'Authorization'],
+  }),
+);
 
-// ─── Rate limiting ────────────────────────────────────────────────────────────
 const limiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 min
+  windowMs: 15 * 60 * 1000,
   max: 100,
-  message: { status: 'error', message: 'Muitas requisições. Tente novamente em alguns minutos.' },
+  skip: (req) => req.method === 'GET' && req.path === '/api/professionals/available',
+  message: {
+    status: 'error',
+    message: 'Muitas requisicoes. Tente novamente em alguns minutos.',
+  },
+});
+
+const availabilityLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 300,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    status: 'error',
+    message: 'Muitas consultas de disponibilidade. Aguarde um instante e tente novamente.',
+  },
 });
 
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 10,
-  message: { status: 'error', message: 'Muitas tentativas de autenticação. Aguarde 15 minutos.' },
+  message: {
+    status: 'error',
+    message: 'Muitas tentativas de autenticacao. Aguarde 15 minutos.',
+  },
 });
 
 app.use(limiter);
+app.use('/api/professionals/available', availabilityLimiter);
 app.use('/api/auth/login', authLimiter);
 app.use('/api/auth/register', authLimiter);
 
-// ─── Parsers & Logger ────────────────────────────────────────────────────────
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(morgan(process.env.NODE_ENV === 'production' ? 'combined' : 'dev'));
 
-// ─── Health check ─────────────────────────────────────────────────────────────
 app.get('/health', (_req, res) =>
   res.json({
     status: 'ok',
@@ -48,11 +65,8 @@ app.get('/health', (_req, res) =>
   }),
 );
 
-// ─── API routes ───────────────────────────────────────────────────────────────
 app.use('/api', router);
 
-// ─── 404 ─────────────────────────────────────────────────────────────────────
-app.use((_req, res) => res.status(404).json({ status: 'error', message: 'Rota não encontrada' }));
+app.use((_req, res) => res.status(404).json({ status: 'error', message: 'Rota nao encontrada' }));
 
-// ─── Error handler ────────────────────────────────────────────────────────────
 app.use(errorHandler);

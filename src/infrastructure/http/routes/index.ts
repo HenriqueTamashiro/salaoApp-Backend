@@ -18,6 +18,7 @@ import {
   createReviewSchema,
   contactMessageSchema,
   availabilitySchema,
+  rescheduleAppointmentSchema,
 } from '../../../shared/validators/schemas';
 
 const router = Router();
@@ -97,6 +98,12 @@ router.patch(
   ensureAuthenticated,
   ensureRole('ADMIN', 'PROFESSIONAL'),
   appointments.accept.bind(appointments),
+);
+router.patch(
+  '/appointments/:id/reschedule',
+  ensureAuthenticated,
+  validate(rescheduleAppointmentSchema),
+  appointments.reschedule.bind(appointments),
 );
 router.patch(
   '/appointments/:id/status',
